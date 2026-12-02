@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#000010" />
+<meta name="robots" content="noindex" />
+<title>Under the hood staff · Replays</title>
+<link rel="icon" href="/static/logo.svg" />
+<link rel="stylesheet" href="/static/fonts/fonts.css" />
+<style>
+  /* Staff page: every saved replay with a Remove button, so staff never have to wait for a run to come round in the loop.
+     Works on a phone, so the kiosk iPads can stay locked in Guided Access. */
+  :root { --midnight: #000010; --surface: #0c0b20; --surface-2: #131135; --line: #262250; --purple: #5D29F0; --purple-200: #9289FE;
+          --text: #f4f3ff; --muted: #b0acd0; --faint: #77729e; --ok: #5fe3b0; --err: #ff7d8a;
+          --sans: Inter, Helvetica, Arial, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--midnight); color: var(--text); font: 400 16px/1.45 var(--sans);
+         padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); }
+  header { position: sticky; top: 0; z-index: 2; background: var(--midnight); padding: 4px 0 14px; display: grid; gap: 12px; }
+  .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  h1 { margin: 0; font: 800 clamp(22px, 4vw, 30px)/1.1 var(--sans); letter-spacing: -0.02em; flex: 1; }
+  .eyebrow { font: 600 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--purple-200); }
+  a.back { color: var(--muted); text-decoration: none; font-weight: 600; white-space: nowrap; }
+  .tools { display: flex; gap: 10px; }
+  input[type=search], input[type=password] { flex: 1; min-width: 0; font: 500 17px var(--sans); color: var(--text); background: var(--surface);
+         border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; outline: none; }
+  input:focus { border-color: var(--purple); }
+  button { font: 700 15px var(--sans); color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px;
+           padding: 0 18px; min-height: 46px; cursor: pointer; touch-action: manipulation; }
+  button.primary { background: var(--purple); border-color: var(--purple); }
+  .hint { color: var(--muted); margin: 0; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .card { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 12px; background: var(--surface);
+          border: 1px solid var(--line); border-radius: 16px; transition: opacity .3s; }
+  .card img, .card .noimg { width: 96px; height: 96px; border-radius: 10px; object-fit: cover; background: var(--surface-2); }
+  .card .noimg { display: grid; place-items: center; color: var(--faint); font: 500 11px var(--mono); }
+  .card .name { font: 800 18px/1.2 var(--sans); margin: 0 0 2px; overflow-wrap: anywhere; }
+  .card .tag { color: var(--muted); font-size: 14px; margin: 0 0 6px; }
+  .card .idea { font-size: 14px; margin: 0 0 6px; overflow-wrap: anywhere; }
+  .card .idea b { color: var(--faint); font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; margin-right: 4px; }
+  .card .when { color: var(--faint); font: 500 12px var(--mono); }
+  .card .new { color: var(--ok); }
+  .card .actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+  .card .actions button { flex: 1; }
+  .card button.remove { color: var(--err); border-color: rgba(255,125,138,.35); background: transparent; }
+  .card button.remove.confirm { color: #fff; background: #c43048; border-color: #c43048; }
+  .card.gone { opacity: .45; }
+  .card.gone .actions { color: var(--muted); font-size: 14px; }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; }
+  #msg { min-height: 1.4em; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div style="flex:1">
+      <div class="eyebrow">Under the hood · staff</div>
+      <h1 id="title">Saved replays</h1>
+    </div>
+    <a class="back" href="/?staff=1">← Demo</a>
+  </div>
+  <div class="tools" id="tools" hidden>
+    <input type="search" id="q" placeholder="Search name, idea, or tagline" autocomplete="off" />
+    <button type="button" id="refresh">↻</button>
+  </div>
+  <p class="hint" id="msg"></p>
+</header>
+
+<form id="login" class="tools" hidden>
+  <input type="password" id="pw" placeholder="Staff password" autocomplete="current-password" />
+  <button class="primary" type="submit">Unlock</button>
+</form>
+
+<div class="grid" id="grid"></div>
+<p class="empty" id="empty" hidden>No saved replays.</p>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let pw = sessionStorage.getItem("staffPw") || "";
+const headers = () => (pw ? { "X-Staff-Password": pw } : {});
+let runs = [], removed = new Set();
+
+async function checkPw() {
+  const r = await fetch("/api/staff", { headers: headers() }).catch(() => null);
+  return !!(r && r.ok);
+}
+async function start() {
+  if (await checkPw()) { sessionStorage.setItem("staffPw", pw); $("login").hidden = true; $("tools").hidden = false; load(); setInterval(load, 30000); return; }
+  $("login").hidden = false; $("pw").focus();
+}
+$("login").onsubmit = async (e) => {
+  e.preventDefault(); pw = $("pw").value;
+  if (await checkPw()) start(); else { $("msg").textContent = "Wrong password."; $("pw").select(); }
+};
+
+async function load() {
+  try { runs = await (await fetch("/api/runs/summary", { cache: "no-store" })).json(); }
+  catch { $("msg").textContent = "Couldn't reach the server. Check the connection and tap ↻."; return; }
+  render();
+}
+function ago(ms) {
+  const m = Math.round((Date.now() - ms) / 60000);
+  if (m < 1) return "just now"; if (m < 60) return `${m} min ago`;
+  const d = new Date(ms); return d.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+}
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  const list = runs.filter(r => !q || [r.name, r.prompt, r.tagline].join(" ").toLowerCase().includes(q));
+  const live = runs.filter(r => !removed.has(r.id)).length;
+  $("title").textContent = `Saved replays (${live})`;
+  if (!$("msg").dataset.keep) $("msg").textContent = "Newest first. Tap Remove, then tap again to confirm. It disappears from the replay loop right away.";
+  const grid = $("grid"); grid.textContent = "";
+  $("empty").hidden = list.length > 0;
+  for (const r of list) {
+    const c = document.createElement("div"); c.className = "card"; c.dataset.id = r.id;
+    const img = r.image ? Object.assign(document.createElement("img"), { src: r.image, alt: "", loading: "lazy" }) : Object.assign(document.createElement("div"), { className: "noimg", textContent: "no image" });
+    const body = document.createElement("div");
+    const add = (tag, cls, text) => { const el = document.createElement(tag); el.className = cls; el.textContent = text; body.appendChild(el); return el; };
+    add("p", "name", r.name || "(no name)");
+    if (r.tagline) add("p", "tag", r.tagline);
+    const idea = add("p", "idea", r.prompt); idea.insertAdjacentHTML("afterbegin", "<b>idea</b>");
+    const when = add("div", "when", r.saved ? ago(r.saved) : ""); if (r.saved && Date.now() - r.saved < 15 * 60000) when.classList.add("new");
+    const actions = document.createElement("div"); actions.className = "actions";
+    if (removed.has(r.id)) { c.classList.add("gone"); actions.textContent = "Removed"; }
+    else {
+      const btn = document.createElement("button"); btn.type = "button"; btn.className = "remove"; btn.textContent = "Remove";
+      btn.onclick = () => removeRun(r, btn, c, actions); actions.appendChild(btn);
+    }
+    c.append(img, body, actions); grid.appendChild(c);
+  }
+}
+async function removeRun(r, btn, card, actions) {
+  if (!btn.classList.contains("confirm")) {   // first tap arms it, so a stray tap never deletes anything
+    btn.classList.add("confirm"); btn.textContent = "Tap again to remove";
+    btn.disarm = setTimeout(() => { btn.classList.remove("confirm"); btn.textContent = "Remove"; }, 4000);
+    return;
+  }
+  clearTimeout(btn.disarm); btn.disabled = true; btn.textContent = "Removing…";
+  const res = await fetch(`/api/runs/${encodeURIComponent(r.id)}`, { method: "DELETE", headers: headers() }).catch(() => null);
+  if (!res || !res.ok) {
+    btn.disabled = false; btn.classList.remove("confirm"); btn.textContent = "Remove";
+    $("msg").textContent = res && res.status === 401 ? "Not allowed: the staff password changed. Reload the page." : "Couldn't remove it. Check the connection and try again.";
+    return;
+  }
+  const out = await res.json().catch(() => ({}));
+  removed.add(r.id); card.classList.add("gone");
+  const peers = Object.values(out.peers || {});
+  actions.textContent = !peers.length ? "Removed" : peers.every(Boolean) ? "Removed here and on the other pod" : "Removed here. Couldn't reach the other pod: remove it there too.";
+  $("title").textContent = `Saved replays (${runs.filter(x => !removed.has(x.id)).length})`;
+}
+$("q").oninput = render;
+$("refresh").onclick = load;
+start();
+</script>
+</body>
+</html>

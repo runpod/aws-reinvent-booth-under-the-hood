@@ -1,0 +1,39 @@
+# One word or phrase per line, lowercase. Matched as whole words after light
+# leetspeak normalization (0->o, 1->l, 3->e, 4->a, 5->s, 7->t, @->a, $->s).
+# This is a fast first pass. A GLM-5.3 safety check runs on every idea as well,
+# and catches what a word list can't. Add anything you see at the booth.
+fuck
+fucking
+shit
+bitch
+cunt
+dick
+cock
+pussy
+porn
+porno
+nude
+nudes
+naked
+sex
+sexy
+horny
+onlyfans
+nsfw
+rape
+kill
+murder
+suicide
+bomb
+terrorist
+nazi
+hitler
+gun
+guns
+cocaine
+heroin
+meth
+trump
+biden
+election
+pron

@@ -1,0 +1,22 @@
+{
+  "name": "Under the hood by Runpod",
+  "short_name": "Under the hood",
+  "description": "One idea in. Every request, job, and log line on Runpod, live.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#000010",
+  "theme_color": "#000010",
+  "icons": [
+    {
+      "src": "/static/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
