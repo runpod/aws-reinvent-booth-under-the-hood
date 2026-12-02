@@ -62,7 +62,13 @@ The screen is public, so every idea is checked by a word list (`blocklist.txt`, 
 | `TOOL_TIMEOUT`, `VOICE_TIMEOUT` | `30`, `20` | Give up on a job (and cancel it) after this many seconds. |
 | `BOOTH_TZ` | unset | Time zone for the "runs today" counter (pods run on UTC). |
 | `KEEP_WARM_MINUTES` | `0` | Ping the models when idle this long, so the next visitor doesn't wait on a cold worker. |
+| `NEXT_STEP` | unset | A call to action shown with the finished kit, e.g. `Already have GPU machines on AWS? Runpod Hybrid Cloud lets you orchestrate them with Runpod.` Leave unset to hide it. |
+| `NEXT_STEP_LINK` | unset | Optional short link shown under `NEXT_STEP`. |
 
 ## The 30-second talk track
 
 > "Type any idea. This page is a small Python server on a Runpod Pod, and it doesn't run any models itself. Watch the left side: it calls a safety model and a writing model on Runpod Public Endpoints, and the moment the writer finishes the image brief, the server sends an image job to Serverless while the text keeps streaming. On the timeline, striped is waiting for a worker and solid is running. Those log lines are the same ones you'd see in the Runpod console. Four model calls, about a cent, and no GPUs deployed."
+
+For visitors who already run GPUs on AWS, close with the next step on screen:
+
+> "If you already have GPU machines on AWS, Runpod Hybrid Cloud lets you orchestrate them with Runpod. Want me to show you how that works?"

@@ -215,6 +215,11 @@
   .reveal .rback { justify-self: start; font: 700 clamp(13px, calc(var(--u) * 1), 19px) var(--sans); color: var(--text); background: var(--surface-2); border: 1px solid var(--line);
                    border-radius: 999px; padding: .6em 1.2em; cursor: pointer; touch-action: manipulation; }
   .reveal #rPlay { justify-self: start; }
+  /* Optional call to action (NEXT_STEP in .env), shown with the finished kit. */
+  .reveal .rnext { display: grid; gap: .3em; padding: .8em 1em; border-radius: 12px; background: rgba(93,41,240,.16); border: 1px solid rgba(146,137,254,.4);
+                   font: 600 clamp(14px, calc(var(--u) * 1.15), 22px)/1.35 var(--sans); }
+  .reveal .rnext .link { font: 600 .8em var(--mono); color: var(--purple-200); }
+  .reveal .rnext .link:empty { display: none; }
   .reveal .rbtns { display: flex; flex-wrap: wrap; gap: .7em; }
   .reveal .rback.primary { background: var(--purple); border-color: var(--purple); color: #fff; }
 
@@ -351,6 +356,7 @@
         <div class="voice" id="rVoice"><div class="eq"><i></i><i></i><i></i><i></i></div><div class="cap" id="rCap"></div></div>
         <button id="rPlay" type="button" class="rback" hidden>▶ Play the voiceover</button>
         <div class="rstats" id="rStats"></div>
+        <div class="rnext" id="rNext" hidden><span class="eyebrow">Next step</span><span id="rNextText"></span><span class="link" id="rNextLink"></span></div>
         <div class="rbtns"><button id="rNew" type="button" class="rback primary">Try another idea</button><button id="rBack" type="button" class="rback">← See how it was made</button></div>
       </div>
     </div>
@@ -780,6 +786,7 @@ fetch("/api/config").then(r => r.json()).then(c => {
   Object.entries(c.brains).forEach(([k, label]) => { const o = document.createElement("option"); o.value = k; o.textContent = label; $("brainSel").appendChild(o); });
   $("brainSel").value = brain;
   refreshStepText(); showCode("safety");
+  if (c.next_step) { $("rNextText").textContent = c.next_step; $("rNextLink").textContent = c.next_step_link || ""; $("rNext").hidden = false; }
   if (!c.has_key) showNotice("Setup needed", "RUNPOD_API_KEY is not set on the server. Add it to .env and restart.");
 }).catch(() => {});
 /* Several screens can share one server: keep the counter in sync. */
